@@ -1,4 +1,4 @@
-figma.showUI(__html__, { width: 320, height: 250 });
+figma.showUI(__html__, { width: 320, height: 380 });
 // Function to shuffle array
 function shuffleArray(array) {
     const shuffled = [...array];
@@ -131,6 +131,83 @@ function autoDetectGridSize() {
         total: totalFrames
     };
 }
+// Function to randomize layer order
+function randomizeLayerOrder(orderType, rows, cols) {
+    const selection = figma.currentPage.selection;
+    if (selection.length === 0) {
+        return {
+            success: false,
+            text: 'Please select frames to reorder layers.'
+        };
+    }
+    // Filter only frames
+    const frames = selection.filter((node) => node.type === 'FRAME');
+    if (frames.length === 0) {
+        return {
+            success: false,
+            text: 'Please select frames only (not other elements).'
+        };
+    }
+    try {
+        if (orderType === 'random') {
+            // Randomize layer order
+            const shuffledFrames = shuffleArray([...frames]);
+            // Move frames to new layer positions
+            // In Figma, lower index = higher in layer stack (appears on top)
+            for (let i = 0; i < shuffledFrames.length; i++) {
+                const frame = shuffledFrames[i];
+                const parent = frame.parent;
+                // Remove frame from current position
+                const currentIndex = parent.children.indexOf(frame);
+                if (currentIndex !== -1) {
+                    // Move to new position (reverse order so first item goes to top)
+                    parent.insertChild(shuffledFrames.length - 1 - i, frame);
+                }
+            }
+            return {
+                success: true,
+                text: `Successfully randomized layer order for ${frames.length} frames!`
+            };
+        }
+        else if (orderType === 'gridOrder') {
+            // Sort frames by grid position (left to right, top to bottom)
+            const framesWithPosition = frames.map((frame) => ({
+                frame: frame,
+                x: frame.x,
+                y: frame.y
+            }));
+            // Sort by Y position first (top to bottom), then by X position (left to right)
+            framesWithPosition.sort((a, b) => {
+                const yDiff = a.y - b.y;
+                if (Math.abs(yDiff) > 10) { // Allow some tolerance for alignment
+                    return yDiff;
+                }
+                return a.x - b.x;
+            });
+            // Reorder layers according to grid position
+            for (let i = 0; i < framesWithPosition.length; i++) {
+                const frameData = framesWithPosition[i];
+                const parent = frameData.frame.parent;
+                // Move to new position (reverse order so first item goes to top)
+                parent.insertChild(framesWithPosition.length - 1 - i, frameData.frame);
+            }
+            return {
+                success: true,
+                text: `Successfully ordered layers by grid position for ${frames.length} frames!`
+            };
+        }
+        return {
+            success: false,
+            text: 'Invalid order type specified.'
+        };
+    }
+    catch (error) {
+        return {
+            success: false,
+            text: `Error reordering layers: ${error}`
+        };
+    }
+}
 // Listen for messages from UI
 figma.ui.onmessage = (msg) => {
     if (msg.type === 'shuffle') {
@@ -146,6 +223,14 @@ figma.ui.onmessage = (msg) => {
         const response = {
             type: 'autoDetectResult',
             message: gridInfo
+        };
+        figma.ui.postMessage(response);
+    }
+    else if (msg.type === 'randomizeLayerOrder') {
+        const result = randomizeLayerOrder(msg.orderType, msg.rows, msg.cols);
+        const response = {
+            type: 'result',
+            message: result
         };
         figma.ui.postMessage(response);
     }

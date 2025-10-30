@@ -139,6 +139,76 @@
         .auto-detect-button:hover {
             background: #e9ecef;
         }
+
+        .layer-controls {
+            border-top: 1px solid #e5e5e5;
+            padding-top: 16px;
+            margin-top: 16px;
+        }
+
+        .layer-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .layer-description {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+
+        .layer-button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .layer-button {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e5e5e5;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #ffffff;
+            color: #333;
+        }
+
+        .layer-button:hover {
+            background: #f8f9fa;
+            border-color: #18a0fb;
+        }
+
+        .layer-button:disabled {
+            background: #f5f5f5;
+            color: #999;
+            cursor: not-allowed;
+            border-color: #e5e5e5;
+        }
+
+        .layer-button.random {
+            background: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+
+        .layer-button.random:hover {
+            background: #ffeaa7;
+        }
+
+        .layer-button.grid-order {
+            background: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+        }
+
+        .layer-button.grid-order:hover {
+            background: #bee5eb;
+        }
     </style>
 </head>
 
@@ -169,6 +239,18 @@
 
         <button id="shuffleButton" class="shuffle-button">Shuffle Grid</button>
 
+        <div class="layer-controls">
+            <div class="layer-title">Layer Ordering</div>
+            <div class="layer-description">
+                Reorder layers in the Layers panel. Select frames first, then choose ordering type.
+            </div>
+            
+            <div class="layer-button-group">
+                <button id="randomizeLayersButton" class="layer-button random">🎲 Randomize Layer Order</button>
+                <button id="gridOrderLayersButton" class="layer-button grid-order">📋 Order by Grid Position</button>
+            </div>
+        </div>
+
         <div id="message" class="message"></div>
     </div>
 
@@ -178,6 +260,8 @@
         const preview = document.getElementById('preview');
         const shuffleButton = document.getElementById('shuffleButton');
         const autoDetectButton = document.getElementById('autoDetectButton');
+        const randomizeLayersButton = document.getElementById('randomizeLayersButton');
+        const gridOrderLayersButton = document.getElementById('gridOrderLayersButton');
         const message = document.getElementById('message');
 
         function updatePreview() {
@@ -194,6 +278,44 @@
             parent.postMessage({
                 pluginMessage: {
                     type: 'autoDetect'
+                }
+            }, '*');
+        });
+
+        randomizeLayersButton.addEventListener('click', function () {
+            const rows = parseInt(rowsInput.value);
+            const cols = parseInt(colsInput.value);
+
+            // Disable button during processing
+            randomizeLayersButton.disabled = true;
+            randomizeLayersButton.textContent = 'Randomizing...';
+
+            // Send message to plugin code
+            parent.postMessage({
+                pluginMessage: {
+                    type: 'randomizeLayerOrder',
+                    orderType: 'random',
+                    rows: rows,
+                    cols: cols
+                }
+            }, '*');
+        });
+
+        gridOrderLayersButton.addEventListener('click', function () {
+            const rows = parseInt(rowsInput.value);
+            const cols = parseInt(colsInput.value);
+
+            // Disable button during processing
+            gridOrderLayersButton.disabled = true;
+            gridOrderLayersButton.textContent = 'Ordering...';
+
+            // Send message to plugin code
+            parent.postMessage({
+                pluginMessage: {
+                    type: 'randomizeLayerOrder',
+                    orderType: 'gridOrder',
+                    rows: rows,
+                    cols: cols
                 }
             }, '*');
         });
@@ -221,8 +343,15 @@
             const { type, message: msg } = event.data.pluginMessage;
 
             if (type === 'result') {
+                // Reset all button states
                 shuffleButton.disabled = false;
                 shuffleButton.textContent = 'Shuffle Grid';
+                
+                randomizeLayersButton.disabled = false;
+                randomizeLayersButton.textContent = '🎲 Randomize Layer Order';
+                
+                gridOrderLayersButton.disabled = false;
+                gridOrderLayersButton.textContent = '📋 Order by Grid Position';
 
                 if (msg.success) {
                     showMessage(msg.text, 'success');
